@@ -62,6 +62,22 @@ Open: http://DEVICE_IP:8090/
 
 Home Assistant 的 MQTT Broker、实体、来电通知和视频接入配置见 [Home Assistant MQTT 接入](docs/HA_MQTT.md)。
 
+## AI 辅助配置
+
+仓库内提供 [配置米粒门禁与 Home Assistant](skills/configure-mili-door-ha/SKILL.md) Skill。可以让 AI 直接读取该文件并按流程完成安装、设备确认、MQTT 接入和验收。
+
+安装到 Codex：
+
+```bash
+cp -R skills/configure-mili-door-ha ~/.codex/skills/
+```
+
+然后在新任务中输入：
+
+```text
+使用 $configure-mili-door-ha 在目标设备上安装米粒门禁网关，并完成单元门、B1、B2 与 Home Assistant 的配置和验收。
+```
+
 ## 网络与权限
 
 - 初始化网页应仅在可信管理网络中访问。

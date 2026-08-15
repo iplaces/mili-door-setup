@@ -1,0 +1,4 @@
+interface:
+  display_name: "配置米粒门禁与 HA"
+  short_description: "安装门禁网关并完成 MQTT 与 Home Assistant 接入"
+  default_prompt: "使用 $configure-mili-door-ha 在目标设备上安装米粒门禁网关，并完成单元门、B1、B2 与 Home Assistant 的配置和验收。"
