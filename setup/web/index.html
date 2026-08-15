@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mili Door Setup</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #182125;
+      --muted: #607078;
+      --line: #d7dfe1;
+      --paper: #ffffff;
+      --wash: #f3f6f5;
+      --green: #0f6b56;
+      --green-soft: #e4f3ed;
+      --blue: #215b83;
+      --blue-soft: #e8f1f7;
+      --amber: #8a5600;
+      --amber-soft: #fff2d7;
+      --red: #aa3028;
+      --red-soft: #fbe8e6;
+      --shadow: 0 5px 18px rgba(31, 46, 50, .07);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--wash);
+      color: var(--ink);
+      font: 14px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+    button, input, select { font: inherit; letter-spacing: 0; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .52; }
+    .hidden { display: none !important; }
+    .topbar { background: #1d292c; color: white; min-height: 58px; }
+    .topbar-inner {
+      width: min(1180px, calc(100% - 32px));
+      min-height: 58px;
+      margin: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      background: #25a47d;
+      border-radius: 5px;
+      font-weight: 800;
+    }
+    .brand-name { font-size: 15px; font-weight: 700; }
+    .brand-sub { color: #b8c5c8; font-size: 12px; }
+    .service-state { display: flex; align-items: center; gap: 8px; color: #c8d3d5; font-size: 12px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #d39a31; }
+    .dot.ok { background: #42c495; }
+    .shell {
+      width: min(1180px, calc(100% - 32px));
+      margin: 24px auto 48px;
+      display: grid;
+      grid-template-columns: 210px minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+    .steps {
+      position: sticky;
+      top: 18px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      padding: 7px;
+      box-shadow: var(--shadow);
+    }
+    .step-link {
+      display: grid;
+      grid-template-columns: 26px minmax(0, 1fr);
+      gap: 9px;
+      align-items: center;
+      width: 100%;
+      min-height: 46px;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      text-align: left;
+      padding: 7px;
+      border-radius: 5px;
+    }
+    .step-link:hover, .step-link.active { background: var(--green-soft); color: var(--green); }
+    .step-number {
+      width: 25px;
+      height: 25px;
+      display: grid;
+      place-items: center;
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .step-link.done .step-number { background: var(--green); border-color: var(--green); color: white; }
+    .content { min-width: 0; display: grid; gap: 18px; }
+    .page-heading { margin-bottom: 2px; }
+    h1 { margin: 0; font-size: 25px; line-height: 1.25; }
+    .lead { margin: 6px 0 0; color: var(--muted); }
+    .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 7px; box-shadow: var(--shadow); }
+    .panel-head { padding: 17px 19px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; }
+    .panel-head h2 { margin: 0; font-size: 17px; }
+    .panel-head p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .panel-body { padding: 19px; }
+    .status {
+      display: inline-flex;
+      align-items: center;
+      min-height: 25px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: #edf0f1;
+      color: var(--muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .status.ok { color: var(--green); background: var(--green-soft); }
+    .status.warn { color: var(--amber); background: var(--amber-soft); }
+    .status.error { color: var(--red); background: var(--red-soft); }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .field { min-width: 0; }
+    .field.wide { grid-column: 1 / -1; }
+    label { display: block; margin-bottom: 5px; color: var(--muted); font-size: 12px; font-weight: 600; }
+    input, select {
+      width: 100%;
+      min-height: 41px;
+      border: 1px solid #bec9cc;
+      border-radius: 5px;
+      padding: 8px 10px;
+      background: white;
+      color: var(--ink);
+    }
+    input:focus, select:focus { outline: 2px solid #9bcabb; outline-offset: 1px; border-color: var(--green); }
+    .inline-address { display: grid; grid-template-columns: minmax(0, 1fr) 100px; gap: 10px; }
+    .actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 17px; }
+    .actions.split { justify-content: space-between; }
+    .button {
+      min-height: 39px;
+      border: 1px solid #b8c4c6;
+      border-radius: 5px;
+      background: white;
+      color: var(--ink);
+      padding: 8px 13px;
+      font-weight: 650;
+    }
+    .button:hover:not(:disabled) { background: #f4f6f6; }
+    .button.primary { background: var(--green); border-color: var(--green); color: white; }
+    .button.primary:hover:not(:disabled) { background: #0b5d4b; }
+    .button.danger { color: var(--red); border-color: #d9aaa6; }
+    .message { min-height: 21px; color: var(--muted); font-size: 13px; }
+    .message.error { color: var(--red); }
+    .message.success { color: var(--green); }
+    .plan {
+      margin-top: 14px;
+      padding: 12px;
+      border-left: 3px solid var(--blue);
+      background: var(--blue-soft);
+      color: #214a66;
+      font-size: 13px;
+    }
+    .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin-bottom: 15px; }
+    .stat { padding: 12px; border-right: 1px solid var(--line); }
+    .stat:last-child { border-right: 0; }
+    .stat-label { color: var(--muted); font-size: 12px; }
+    .stat-value { margin-top: 2px; font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .progress { height: 7px; overflow: hidden; border-radius: 4px; background: #dfe6e5; }
+    .progress > div { width: 0; height: 100%; background: var(--green); transition: width .2s ease; }
+    .scan-line { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+    .association-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .device { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; min-width: 0; }
+    .device-top { min-height: 90px; padding: 13px; display: flex; flex-direction: column; justify-content: space-between; background: #273336; color: white; }
+    .device.waiting .device-top { background: #eef1f1; color: var(--muted); }
+    .device-index { color: #b9c6c8; font-size: 12px; }
+    .device.waiting .device-index { color: var(--muted); }
+    .device-ip { font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+    .device-body { padding: 13px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+    .device-meta { min-height: 37px; color: var(--muted); font-size: 12px; margin-bottom: 10px; }
+    .empty { padding: 28px 15px; color: var(--muted); text-align: center; border: 1px dashed #c4ced0; border-radius: 6px; }
+    details { margin-top: 15px; border-top: 1px solid var(--line); }
+    summary { cursor: pointer; padding: 14px 0 0; color: var(--blue); font-weight: 650; }
+    .table-wrap { overflow-x: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+    th { background: #f5f7f7; color: var(--muted); }
+    tr:last-child td { border-bottom: 0; }
+    .review { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 8px 14px; margin: 0; }
+    .review dt { color: var(--muted); }
+    .review dd { margin: 0; overflow-wrap: anywhere; }
+    .service-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+    @media (max-width: 820px) {
+      .shell { grid-template-columns: 1fr; }
+      .steps { position: static; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow-x: auto; }
+      .step-link { grid-template-columns: 1fr; justify-items: center; text-align: center; min-width: 76px; }
+      .association-grid { grid-template-columns: 1fr; }
+      .device-top { min-height: 74px; }
+    }
+    @media (max-width: 560px) {
+      .topbar-inner, .shell { width: min(100% - 20px, 1180px); }
+      .brand-sub, .service-state span { display: none; }
+      .shell { margin-top: 14px; gap: 14px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field.wide { grid-column: auto; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stat:nth-child(2) { border-right: 0; }
+      .stat:nth-child(-n+2) { border-bottom: 1px solid var(--line); }
+      .panel-head { flex-direction: column; }
+      .actions, .actions.split { align-items: stretch; flex-direction: column; }
+      .actions .button { width: 100%; }
+      .review { grid-template-columns: 1fr; gap: 2px; }
+      .review dd { margin-bottom: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">M</div>
+        <div><div class="brand-name">Mili Door Setup</div><div class="brand-sub">Linux 门禁初始化</div></div>
+      </div>
+      <div class="service-state"><span class="dot" id="liveDot"></span><span id="liveText">正在连接</span></div>
+    </div>
+  </header>
+
+  <div class="shell">
+    <nav class="steps" aria-label="初始化步骤">
+      <button class="step-link active" data-target="networkPanel"><span class="step-number">1</span><span>门禁网口</span></button>
+      <button class="step-link" data-target="scanPanel"><span class="step-number">2</span><span>扫描设备</span></button>
+      <button class="step-link" data-target="associatePanel"><span class="step-number">3</span><span>确认三门</span></button>
+      <button class="step-link" data-target="mqttPanel"><span class="step-number">4</span><span>MQTT</span></button>
+      <button class="step-link" data-target="activatePanel"><span class="step-number">5</span><span>启动服务</span></button>
+    </nav>
+
+    <main class="content">
+      <div class="page-heading">
+        <h1>单元门禁初始化</h1>
+        <p class="lead">配置并启动单元门、B1 和 B2 服务。</p>
+      </div>
+
+      <section class="panel" id="networkPanel">
+        <div class="panel-head">
+          <div><h2>1. 设置门禁网口</h2><p>填写原室内机使用的 IPv4 地址和掩码长度。</p></div>
+          <span class="status" id="networkStatus">未检查</span>
+        </div>
+        <div class="panel-body">
+          <div class="form-grid">
+            <div class="field wide">
+              <label for="doorIp">原室内机 IPv4 / 前缀</label>
+              <div class="inline-address">
+                <input id="doorIp" inputmode="decimal" autocomplete="off" placeholder="门禁网络 IPv4">
+                <input id="doorPrefix" type="number" min="8" max="30" value="24" aria-label="IPv4 前缀长度">
+              </div>
+            </div>
+          </div>
+          <div class="plan hidden" id="networkPlan"></div>
+          <div class="actions split">
+            <div class="message" id="networkMessage"></div>
+            <div><button class="button" id="planButton" type="button">检查配置</button> <button class="button primary" id="applyButton" type="button" disabled>应用到门禁网口</button></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="scanPanel">
+        <div class="panel-head">
+          <div><h2>2. 扫描门禁网络</h2><p id="scanNetwork">等待读取 eth0</p></div>
+          <span class="status" id="scanStatus">未开始</span>
+        </div>
+        <div class="panel-body">
+          <div class="stats">
+            <div class="stat"><div class="stat-label">在线设备</div><div class="stat-value" id="onlineCount">0</div></div>
+            <div class="stat"><div class="stat-label">单元门候选</div><div class="stat-value" id="candidateCount">0</div></div>
+            <div class="stat"><div class="stat-label">已关联</div><div class="stat-value" id="associatedCount">0/3</div></div>
+          </div>
+          <div class="progress"><div id="progressBar"></div></div>
+          <div class="scan-line"><span id="scanStage">等待扫描</span><button class="button primary" id="scanButton" type="button">开始扫描</button></div>
+          <details>
+            <summary>查看单元门口机候选</summary>
+            <div class="table-wrap">
+              <table><thead><tr><th>IP</th><th>MAC</th><th>控制协议</th><th>设备标识</th><th>视频流</th></tr></thead><tbody id="deviceRows"><tr><td colspan="5">暂无数据</td></tr></tbody></table>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="panel" id="associatePanel">
+        <div class="panel-head">
+          <div><h2>3. 确认并命名三台设备</h2><p>分别在单元门、B1、B2 呼叫当前房号，收到三次真实来电后设置名称。</p></div>
+          <span class="status" id="associateStatus">0/3</span>
+        </div>
+        <div class="panel-body">
+          <div class="association-grid" id="associationGrid"></div>
+          <div class="actions split">
+            <div class="message" id="associateMessage">等待门口机呼叫</div>
+            <button class="button danger" id="resetButton" type="button">清空后重试</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="mqttPanel">
+        <div class="panel-head">
+          <div><h2>4. 配置 MQTT</h2><p>填写 Home Assistant 或其他 MQTT Broker 的连接信息。</p></div>
+          <span class="status" id="mqttStatus">未保存</span>
+        </div>
+        <div class="panel-body">
+          <div class="form-grid">
+            <div class="field"><label for="mqttHost">Broker 地址</label><input id="mqttHost" autocomplete="off" placeholder="mqtt.local"></div>
+            <div class="field"><label for="mqttPort">端口</label><input id="mqttPort" type="number" min="1" max="65535" value="1883"></div>
+            <div class="field"><label for="mqttUser">用户名</label><input id="mqttUser" autocomplete="username"></div>
+            <div class="field"><label for="mqttPassword">密码</label><input id="mqttPassword" type="password" autocomplete="current-password"></div>
+            <div class="field"><label for="mqttTopic">主题前缀</label><input id="mqttTopic" value="mili/door" autocomplete="off"></div>
+          </div>
+          <div class="actions split"><div class="message" id="mqttMessage"></div><button class="button primary" id="saveButton" type="button">生成配置</button></div>
+        </div>
+      </section>
+
+      <section class="panel" id="activatePanel">
+        <div class="panel-head">
+          <div><h2>5. 检查并启动网关</h2><p>激活时会校验配置；启动失败会恢复上一份配置。</p></div>
+          <span class="status" id="activateStatus">等待配置</span>
+        </div>
+        <div class="panel-body">
+          <dl class="review" id="review"><dt>门禁设备</dt><dd>尚未生成配置</dd></dl>
+          <div class="service-list" id="serviceList"></div>
+          <div class="actions split"><div class="message" id="activateMessage"></div><button class="button primary" id="activateButton" type="button" disabled>激活并启动服务</button></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const ui = {
+      data: null,
+      roles: new Map(),
+      networkPlan: null,
+      pending: null,
+      refreshTimer: null,
+      busy: false
+    };
+    const roles = [
+      { value: 'unit', label: '单元门' },
+      { value: 'b1', label: 'B1' },
+      { value: 'b2', label: 'B2' }
+    ];
+    const el = id => document.getElementById(id);
+    const escapeHtml = value => String(value ?? '').replace(/[&<>'"]/g, char => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+    })[char]);
+
+    function setStatus(id, text, kind = '') {
+      const node = el(id);
+      node.textContent = text;
+      node.className = `status ${kind}`.trim();
+    }
+
+    function setMessage(id, text, kind = '') {
+      const node = el(id);
+      node.textContent = text;
+      node.className = `message ${kind}`.trim();
+    }
+
+    async function api(path, options = {}) {
+      const response = await fetch(path, {
+        cache: 'no-store',
+        ...options,
+        headers: options.body ? { 'Content-Type': 'application/json', ...(options.headers || {}) } : options.headers
+      });
+      let result = {};
+      try { result = await response.json(); } catch (_) { result = {}; }
+      if (!response.ok) throw new Error(result.error || `请求失败 (${response.status})`);
+      return result;
+    }
+
+    function networkValues() {
+      return { address: el('doorIp').value.trim(), prefix: Number(el('doorPrefix').value) };
+    }
+
+    function assignments() {
+      return [...document.querySelectorAll('[data-role]')].map(select => ({
+        ip: select.dataset.ip,
+        role: select.value
+      }));
+    }
+
+    function mqttValues() {
+      return {
+        host: el('mqttHost').value.trim(),
+        port: Number(el('mqttPort').value),
+        username: el('mqttUser').value,
+        password: el('mqttPassword').value,
+        topic_prefix: el('mqttTopic').value.trim()
+      };
+    }
+
+    function renderState(data) {
+      ui.data = data;
+      const interfaceInfo = data.interface || {};
+      el('applyButton').textContent = `应用到 ${interfaceInfo.name || '门禁网口'}`;
+      if (!el('doorIp').value && interfaceInfo.address) {
+        el('doorIp').value = interfaceInfo.address;
+        el('doorPrefix').value = interfaceInfo.prefixlen || 24;
+      }
+      el('scanNetwork').textContent = interfaceInfo.network ? `${interfaceInfo.name} · ${interfaceInfo.address}/${interfaceInfo.prefixlen} · ${interfaceInfo.network}` : 'eth0 尚未配置 IPv4';
+      el('onlineCount').textContent = data.counts.online;
+      el('candidateCount').textContent = data.counts.unit_candidates;
+      el('associatedCount').textContent = `${data.counts.associated}/3`;
+      el('progressBar').style.width = `${data.scan.progress || 0}%`;
+      el('scanStage').textContent = data.scan.error || data.scan.stage;
+      const running = data.scan.state === 'running';
+      el('scanButton').disabled = running;
+      el('scanButton').textContent = running ? '扫描中...' : data.scan.state === 'idle' ? '开始扫描' : '重新扫描';
+      setStatus('scanStatus', running ? `${data.scan.progress}%` : data.scan.state === 'complete' ? '扫描完成' : data.scan.state === 'error' ? '扫描异常' : '未开始', data.scan.state === 'complete' ? 'ok' : data.scan.state === 'error' ? 'error' : '');
+      el('liveText').textContent = data.listener_error ? '门禁监听不可用' : '门禁监听在线';
+      el('liveDot').className = `dot${data.listener_error ? '' : ' ok'}`;
+      renderAssociations(data.associated.slice(0, 3));
+      renderDevices(data.devices.filter(device => device.type === 'unit_door'));
+      renderServices(data.system || {});
+      updateSteps();
+    }
+
+    function renderAssociations(devices) {
+      const used = new Set([...ui.roles.values()]);
+      devices.forEach(device => {
+        if (!ui.roles.has(device.ip)) {
+          const next = roles.find(role => !used.has(role.value));
+          ui.roles.set(device.ip, next ? next.value : 'unit');
+          used.add(ui.roles.get(device.ip));
+        }
+      });
+      [...ui.roles.keys()].forEach(ip => {
+        if (!devices.some(device => device.ip === ip)) ui.roles.delete(ip);
+      });
+      const cards = [0, 1, 2].map(index => {
+        const device = devices[index];
+        if (!device) return `<article class="device waiting"><div class="device-top"><span class="device-index">设备 ${index + 1}</span><span class="device-ip">等待来电</span></div><div class="device-body"><div class="device-meta">尚未收到发往当前室内机的呼叫</div><select disabled aria-label="未关联设备"><option>未关联</option></select></div></article>`;
+        const options = roles.map(role => `<option value="${role.value}"${ui.roles.get(device.ip) === role.value ? ' selected' : ''}>${role.label}</option>`).join('');
+        return `<article class="device"><div class="device-top"><span class="device-index">来电确认 · 设备 ${index + 1}</span><span class="device-ip">${escapeHtml(device.ip)}</span></div><div class="device-body"><div class="device-meta"><span class="mono">${escapeHtml(device.mac)}</span><br>标识 <span class="mono">${escapeHtml(device.door_id_type)}</span></div><label for="role-${index}">对应位置</label><select id="role-${index}" data-role data-ip="${escapeHtml(device.ip)}">${options}</select></div></article>`;
+      });
+      el('associationGrid').innerHTML = cards.join('');
+      document.querySelectorAll('[data-role]').forEach(select => select.addEventListener('change', event => {
+        ui.roles.set(event.target.dataset.ip, event.target.value);
+        validateRoles(devices);
+      }));
+      const complete = devices.length === 3;
+      setStatus('associateStatus', `${devices.length}/3`, complete ? 'ok' : 'warn');
+      setMessage('associateMessage', complete ? '三台设备已通过真实来电确认，请设置对应位置' : `还需确认 ${3 - devices.length} 台`, complete ? 'success' : '');
+      validateRoles(devices, false);
+    }
+
+    function validateRoles(devices, showError = true) {
+      if (devices.length !== 3) return false;
+      const selected = assignments().map(item => item.role);
+      const valid = new Set(selected).size === 3;
+      if (!valid && showError) setMessage('associateMessage', '单元门、B1、B2 不能重复', 'error');
+      if (valid && showError) setMessage('associateMessage', '对应位置已设置', 'success');
+      return valid;
+    }
+
+    function renderDevices(devices) {
+      el('deviceRows').innerHTML = devices.length ? devices.map(device => `<tr><td class="mono">${escapeHtml(device.ip)}</td><td class="mono">${escapeHtml(device.mac)}</td><td>${device.control_packets ? `已识别 ${device.control_packets} 包` : '待监听'}</td><td class="mono">${escapeHtml(device.door_id_type || '待学习')}</td><td>${device.video_state === 'detected' ? '已检测' : '未主动探测'}</td></tr>`).join('') : '<tr><td colspan="5">暂无数据</td></tr>';
+    }
+
+    function renderServices(system) {
+      const services = system.services || {};
+      if (system.available === false) {
+        el('serviceList').innerHTML = `<span class="status error">权限助手不可用</span>`;
+        return;
+      }
+      el('serviceList').innerHTML = Object.entries(services).map(([name, value]) => `<span class="status ${value === 'active' ? 'ok' : 'warn'}">${escapeHtml(name.replace('.service', ''))}: ${escapeHtml(value)}</span>`).join('');
+    }
+
+    function updateSteps() {
+      const data = ui.data;
+      if (!data) return;
+      const done = [
+        Boolean(data.interface.address),
+        data.scan.state === 'complete',
+        data.counts.associated === 3,
+        Boolean(ui.pending),
+        Boolean(ui.pending && ui.pending.activated)
+      ];
+      document.querySelectorAll('.step-link').forEach((node, index) => node.classList.toggle('done', done[index]));
+    }
+
+    async function refresh() {
+      if (ui.busy) return scheduleRefresh();
+      try { renderState(await api('/api/state')); }
+      catch (error) { el('liveText').textContent = error.message; el('liveDot').className = 'dot'; }
+      scheduleRefresh();
+    }
+
+    function scheduleRefresh() {
+      window.clearTimeout(ui.refreshTimer);
+      ui.refreshTimer = window.setTimeout(refresh, ui.data?.scan?.state === 'running' ? 700 : 1600);
+    }
+
+    async function planNetwork() {
+      ui.busy = true;
+      try {
+        const result = await api('/api/network/plan', { method: 'POST', body: JSON.stringify(networkValues()) });
+        ui.networkPlan = result;
+        el('networkPlan').classList.remove('hidden');
+        el('networkPlan').textContent = `当前：${result.current_addresses.join(', ') || '未配置'} · 将设置：${result.requested_address} · 不设置网关和 DNS`;
+        el('applyButton').disabled = false;
+        setStatus('networkStatus', result.no_change ? '无需修改' : '待应用', result.no_change ? 'ok' : 'warn');
+        setMessage('networkMessage', result.no_change ? 'eth0 已是该地址' : '检查通过，可以应用', 'success');
+      } catch (error) { setMessage('networkMessage', error.message, 'error'); setStatus('networkStatus', '检查失败', 'error'); }
+      finally { ui.busy = false; scheduleRefresh(); }
+    }
+
+    async function applyNetwork() {
+      if (!ui.networkPlan) return;
+      ui.busy = true;
+      el('applyButton').disabled = true;
+      setMessage('networkMessage', '正在配置 eth0...', '');
+      try {
+        const result = await api('/api/network/apply', { method: 'POST', body: JSON.stringify(networkValues()) });
+        if (result.applied) await api('/api/network/confirm', { method: 'POST' });
+        setStatus('networkStatus', result.dry_run ? '演练通过' : '配置完成', 'ok');
+        setMessage('networkMessage', result.dry_run ? '演练完成，未改动系统网络' : 'eth0 配置已确认', 'success');
+        document.querySelector('[data-target="scanPanel"]').click();
+      } catch (error) { setStatus('networkStatus', '应用失败', 'error'); setMessage('networkMessage', error.message, 'error'); el('applyButton').disabled = false; }
+      finally { ui.busy = false; await refresh(); }
+    }
+
+    async function startScan() {
+      try { await api('/api/scan', { method: 'POST' }); await refresh(); }
+      catch (error) { setMessage('associateMessage', error.message, 'error'); }
+    }
+
+    async function resetAssociations() {
+      try { await api('/api/associations/reset', { method: 'POST' }); ui.roles.clear(); ui.pending = null; await refresh(); }
+      catch (error) { setMessage('associateMessage', error.message, 'error'); }
+    }
+
+    async function saveConfig() {
+      const devices = ui.data?.associated?.slice(0, 3) || [];
+      if (!validateRoles(devices)) return;
+      setMessage('mqttMessage', '正在校验配置...', '');
+      try {
+        const result = await api('/api/config/save', {
+          method: 'POST',
+          body: JSON.stringify({ assignments: assignments(), mqtt: mqttValues() })
+        });
+        ui.pending = result;
+        setStatus('mqttStatus', '配置已生成', 'ok');
+        setMessage('mqttMessage', '三门和 MQTT 配置已通过校验', 'success');
+        el('activateButton').disabled = false;
+        el('review').innerHTML = `<dt>单元门</dt><dd class="mono">${escapeHtml(result.doors['1'].ip)}</dd><dt>B1</dt><dd class="mono">${escapeHtml(result.doors['2'].ip)}</dd><dt>B2</dt><dd class="mono">${escapeHtml(result.doors['3'].ip)}</dd><dt>MQTT</dt><dd>${escapeHtml(result.mqtt.host)}:${escapeHtml(result.mqtt.port)} · ${escapeHtml(result.mqtt.topic_prefix)}</dd>`;
+        setStatus('activateStatus', '可以激活', 'warn');
+        document.querySelector('[data-target="activatePanel"]').click();
+        updateSteps();
+      } catch (error) { setStatus('mqttStatus', '配置无效', 'error'); setMessage('mqttMessage', error.message, 'error'); }
+    }
+
+    async function activateConfig() {
+      el('activateButton').disabled = true;
+      setMessage('activateMessage', '正在激活配置并检查服务...', '');
+      try {
+        const result = await api('/api/config/activate', { method: 'POST' });
+        ui.pending.activated = Boolean(result.activated || result.dry_run);
+        setStatus('activateStatus', result.dry_run ? '演练通过' : '运行中', 'ok');
+        setMessage('activateMessage', result.dry_run ? '配置激活演练通过，网关服务未重启' : '配置已激活，网关服务运行正常', 'success');
+        updateSteps();
+      } catch (error) { setStatus('activateStatus', '启动失败', 'error'); setMessage('activateMessage', error.message, 'error'); el('activateButton').disabled = false; }
+      await refresh();
+    }
+
+    document.querySelectorAll('.step-link').forEach(button => button.addEventListener('click', () => {
+      document.querySelectorAll('.step-link').forEach(item => item.classList.toggle('active', item === button));
+      el(button.dataset.target).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+    el('planButton').addEventListener('click', planNetwork);
+    el('applyButton').addEventListener('click', applyNetwork);
+    el('scanButton').addEventListener('click', startScan);
+    el('resetButton').addEventListener('click', resetAssociations);
+    el('saveButton').addEventListener('click', saveConfig);
+    el('activateButton').addEventListener('click', activateConfig);
+
+    refresh();
+  </script>
+</body>
+</html>

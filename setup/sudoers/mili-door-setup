@@ -1,0 +1,1 @@
+@SERVICE_USER@ ALL=(root) NOPASSWD: /usr/local/libexec/mili-door-admin

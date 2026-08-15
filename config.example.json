@@ -1,0 +1,43 @@
+{
+  "mqtt": {
+    "host": "",
+    "port": 1883,
+    "username": "",
+    "password": "",
+    "topic_prefix": "mili/door",
+    "event_suffix": "event",
+    "incoming_call_repeat_s": 1
+  },
+  "udp": {
+    "control_port": 14301,
+    "video_port": 31410,
+    "audio_port": 31420,
+    "audio_uplink_input_port": 31521
+  },
+  "rtp": {"video_payload": 98, "video_clock_rate": 90000},
+  "rtsp": {
+    "host": "",
+    "video_port": 8554,
+    "audio_port": 8555,
+    "audio_udp_port": 31520,
+    "video_mount": "/video",
+    "audio_mount": "/audio"
+  },
+  "indoor_id_type": "",
+  "management": {
+    "enabled": false,
+    "host": "",
+    "port": 14301,
+    "heartbeat_interval_s": 30,
+    "id_type": "",
+    "payload_tail_hex": ""
+  },
+  "doors": {
+    "1": {"name": "单元门", "ip": "", "id_type": ""},
+    "2": {"name": "B1", "ip": "", "id_type": ""},
+    "3": {"name": "B2", "ip": "", "id_type": ""}
+  },
+  "bell": {"wav_path": "", "device": "hw:0,0"},
+  "button": {"enabled": false, "read_pin": 2, "pressed_level": 0},
+  "timeouts": {"ringing_s": 45, "active_s": 20, "unlock_auto_close_s": 5}
+}

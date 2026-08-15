@@ -1,0 +1,21 @@
+[Unit]
+Description=Mili Door Setup Web
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@SERVICE_USER@
+Group=@SERVICE_USER@
+WorkingDirectory=/opt/mili-door
+ExecStart=/usr/bin/python3 /opt/mili-door/setup/app.py --interface @DOOR_INTERFACE@ --host 0.0.0.0 --port 8090 --config /opt/mili-door/config.json --state-dir /var/lib/mili-door-setup --admin-helper /usr/local/libexec/mili-door-admin
+AmbientCapabilities=CAP_NET_RAW
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/mili-door-setup /opt/mili-door
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

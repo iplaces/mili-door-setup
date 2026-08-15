@@ -1,0 +1,16 @@
+[Unit]
+Description=Mili Door Gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@SERVICE_USER@
+Group=@SERVICE_USER@
+WorkingDirectory=/opt/mili-door
+ExecStart=/usr/bin/python3 /opt/mili-door/gateway.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

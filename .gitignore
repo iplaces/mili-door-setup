@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+*.pyo
+dist/
+.coverage
+
+# 环境变量配置
+.env
+*.env
+
+# 本地运行配置，可能包含 MQTT 密码
+config.json
+LOCAL_CONNECTIONS.md
+
+# 编辑器/IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 系统文件
+.DS_Store
+Thumbs.db

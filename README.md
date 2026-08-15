@@ -1,0 +1,94 @@
+# Mili Door Setup
+
+用于在 Debian、Ubuntu、Armbian 等 Debian 系 Linux 设备上配置单元门、B1、B2，并通过 MQTT 接入 Home Assistant 或其他自动化系统。
+
+## 包含内容
+
+| 路径 | 用途 |
+|---|---|
+| `setup/install.sh` | 安装依赖、独立系统用户、服务和权限规则 |
+| `setup/app.py` | 初始化网页和二层扫描器 |
+| `setup/admin_helper.py` | 系统网络和服务配置助手 |
+| `setup/web/index.html` | 一条龙初始化网页 |
+| `gateway.py` 等 | MQTT、门禁 UDP、RTP/RTSP 网关 |
+
+## 系统准备
+
+1. 单板机有一个可访问的管理网络连接。
+2. 另一个有线接口连接门禁网络。
+3. 记下原室内机使用的 IPv4 地址和前缀。
+4. 原室内机不要与单板机同时占用同一 IPv4。
+5. 准备 MQTT Broker 连接信息。
+
+## 安装
+
+默认使用 `eth0` 作为门禁接口，并自动创建不可登录的 `mili-door` 系统用户：
+
+```bash
+sudo ./setup/install.sh
+```
+
+如果门禁接口不是 `eth0`，安装时明确指定，例如：
+
+```bash
+sudo ./setup/install.sh --door-interface end0
+```
+
+可以通过 `ip -br link` 查看接口名。需要复用已有系统用户时，可额外传入 `--user <用户名>`。
+
+只查看安装计划：
+
+```bash
+./setup/install.sh --dry-run --skip-deps --door-interface eth0
+```
+
+安装完成会输出初始化地址：
+
+```text
+Open: http://DEVICE_IP:8090/
+```
+
+## 网页初始化
+
+1. 填写原室内机 IPv4 和前缀，检查后应用到门禁接口。
+2. 地址改变后网页立即确认；90 秒内没有确认则自动恢复原网络配置。
+3. 开始扫描。扫描范围由门禁接口的 IPv4 地址和前缀确定。
+4. 分别在单元门、B1、B2 呼叫当前房号。
+5. 三台设备出现后，分别设置为单元门、B1、B2。
+6. 填写 MQTT 信息。
+7. 生成配置并激活网关。
+
+## Home Assistant
+
+Home Assistant 的 MQTT Broker、实体、来电通知和视频接入配置见 [Home Assistant MQTT 接入](docs/HA_MQTT.md)。
+
+## 网络与权限
+
+- 初始化网页应仅在可信管理网络中访问。
+- 安装器创建 `mili-door` 系统用户，并通过受限权限助手配置网络和服务。
+- 权限助手仅修改安装时选定的门禁接口。
+- 门禁接口使用私有 IPv4，不配置默认网关和 DNS。
+- 激活成功后，初始化网页自动停止；需要重新配置时可手动启动。
+
+需要重新配置时，在设备本机或 SSH 中执行：
+
+```bash
+sudo systemctl start mili-door-setup.service
+```
+
+## 服务与恢复
+
+```bash
+systemctl status mili-door-setup.service --no-pager
+systemctl status mili-door-gateway.service --no-pager
+journalctl -u mili-door-setup.service -f
+journalctl -u mili-door-gateway.service -f
+```
+
+手动恢复尚未确认的门禁接口配置：
+
+```bash
+sudo /usr/local/libexec/mili-door-admin network-rollback
+```
+
+网关新配置启动失败时，系统会恢复上一份有效配置。
