@@ -1,0 +1,57 @@
+blueprint:
+  name: "米粒门禁：来电转为米家虚拟事件"
+  description: >-
+    将单元门、B1、B2 的 MQTT 来电转换为小米中枢网关虚拟事件。
+    同一通来电只发送一次，直到收到通话结束事件或等待超时。
+  domain: automation
+  source_url: >-
+    https://github.com/iplaces/mili-door-setup/blob/main/home-assistant/blueprints/automation/mili_door/mqtt_calls_to_xiaomi_virtual_event.yaml
+  input:
+    virtual_event_sender:
+      name: "生成虚拟事件实体"
+      description: "选择小米中枢网关的“生成虚拟事件”通知实体。"
+      selector:
+        entity:
+          domain: notify
+    mqtt_event_topic:
+      name: "门禁事件主题"
+      description: "使用 + 匹配单元门、B1 和 B2 的编号。"
+      default: "mili/door/+/event"
+      selector:
+        text:
+
+trigger:
+  - platform: mqtt
+    topic: !input mqtt_event_topic
+
+variables:
+  virtual_event_sender: !input virtual_event_sender
+  door_id: "{{ trigger.topic.split('/')[-2] }}"
+  event_type: "{{ trigger.payload_json.type | default('') }}"
+  virtual_event_name: >-
+    {{ {
+      '1': 'mili_unit_call',
+      '2': 'mili_b1_call',
+      '3': 'mili_b2_call'
+    }.get(door_id, '') }}
+
+condition:
+  - condition: template
+    value_template: >-
+      {{ event_type == 'incoming_call' and virtual_event_name != '' }}
+
+action:
+  - service: notify.send_message
+    target:
+      entity_id: "{{ virtual_event_sender }}"
+    data:
+      message: "{{ virtual_event_name }}"
+  - wait_for_trigger:
+      - platform: mqtt
+        topic: !input mqtt_event_topic
+        value_template: "{{ value_json.type | default('') == 'ended' }}"
+    timeout: "00:03:00"
+    continue_on_timeout: true
+
+mode: single
+max_exceeded: silent

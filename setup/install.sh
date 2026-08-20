@@ -3,7 +3,7 @@ set -euo pipefail
 
 SOURCE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SERVICE_USER="${MILI_DOOR_USER:-mili-door}"
-DOOR_INTERFACE="${MILI_DOOR_INTERFACE:-eth0}"
+DOOR_INTERFACE="${MILI_DOOR_INTERFACE:-}"
 DRY_RUN=false
 SKIP_DEPS=false
 
@@ -31,6 +31,15 @@ while (($#)); do
   shift
 done
 
+if [[ -z "$DOOR_INTERFACE" ]]; then
+  printf 'Door interface is required. Use --door-interface IFACE after checking ip -br link.\n' >&2
+  exit 2
+fi
+[[ "$DOOR_INTERFACE" =~ ^[A-Za-z0-9_.:-]{1,32}$ ]] || {
+  printf 'Invalid interface name.\n' >&2
+  exit 2
+}
+
 run() {
   if $DRY_RUN; then
     printf '+ '
@@ -55,6 +64,31 @@ if ! $SKIP_DEPS; then
     arping iproute2 network-manager python3 python3-gi python3-paho-mqtt sudo \
     gir1.2-gst-rtsp-server-1.0 gstreamer1.0-tools gstreamer1.0-plugins-base \
     gstreamer1.0-plugins-good gstreamer1.0-plugins-bad
+fi
+
+if ! command -v ip >/dev/null 2>&1; then
+  printf 'The ip command is required to validate the selected interface.\n' >&2
+  exit 1
+fi
+if ! ip link show dev "$DOOR_INTERFACE" >/dev/null 2>&1; then
+  printf 'Door interface does not exist: %s\n' "$DOOR_INTERFACE" >&2
+  exit 1
+fi
+
+while IFS= read -r route_interface; do
+  if [[ "$route_interface" == "$DOOR_INTERFACE" ]]; then
+    printf 'Refusing to use %s: it carries a default route. Select the dedicated door interface.\n' "$DOOR_INTERFACE" >&2
+    exit 1
+  fi
+done < <(ip -o route show default | awk '{for (i = 1; i <= NF; i++) if ($i == "dev") {print $(i + 1); break}}')
+
+if [[ -n "${SSH_CONNECTION:-}" ]]; then
+  read -r ssh_client _ <<< "$SSH_CONNECTION"
+  ssh_interface="$(ip -o route get "$ssh_client" 2>/dev/null | awk '{for (i = 1; i <= NF; i++) if ($i == "dev") {print $(i + 1); exit}}' || true)"
+  if [[ "$ssh_interface" == "$DOOR_INTERFACE" ]]; then
+    printf 'Refusing to use %s: it carries the current SSH management connection.\n' "$DOOR_INTERFACE" >&2
+    exit 1
+  fi
 fi
 
 run install -d -o root -g "$SERVICE_USER" -m 0750 /opt/mili-door

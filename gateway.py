@@ -1014,6 +1014,9 @@ class Gateway:
                     msg_id = 0
                     invite = None
             unlock_sent = False
+            failure_reason = ""
+            unlock_target_ip = send_ip if can_dynamic else door_ip
+            unlock_mode = "active_call" if can_dynamic else "idle"
             if can_dynamic:
                 try:
                     pkt = build_unlock(msg_id=msg_id, invite=invite)
@@ -1021,11 +1024,20 @@ class Gateway:
                     unlock_sent = True
                     _log(f"[UDP] unlock(dynamic) -> {send_ip}:{self._cfg.udp_port}")
                 except Exception as e:
+                    failure_reason = "udp_send_failed"
                     _log(f"[UDP] unlock(dynamic) failed: {e}")
             else:
                 msg_id = self._next_idle_msg_id()
                 invite = self._make_idle_unlock_invite(door_id=resolved_door_id, door_ip=door_ip, msg_id=msg_id)
                 if invite is None:
+                    self._publish_event(
+                        resolved_door_id,
+                        "unlock_failed",
+                        door_ip=door_ip,
+                        source="mqtt",
+                        mode=unlock_mode,
+                        reason="missing_device_mapping",
+                    )
                     return
                 try:
                     pkt = build_unlock(msg_id=msg_id, invite=invite)
@@ -1033,10 +1045,32 @@ class Gateway:
                     unlock_sent = True
                     _log(f"[UDP] unlock(dynamic-idle) -> {door_ip}:{self._cfg.udp_port}")
                 except Exception as e:
+                    failure_reason = "udp_send_failed"
                     _log(f"[UDP] unlock(dynamic-idle) failed: {e}")
-            if unlock_sent and can_dynamic:
+
+            if not unlock_sent:
+                self._publish_event(
+                    resolved_door_id,
+                    "unlock_failed",
+                    door_ip=unlock_target_ip,
+                    source="mqtt",
+                    mode=unlock_mode,
+                    reason=failure_reason or "unknown",
+                )
+                return
+
+            event_fields = {
+                "door_ip": unlock_target_ip,
+                "source": "mqtt",
+                "mode": unlock_mode,
+            }
+            if active_session_id:
+                event_fields["session_id"] = active_session_id
+            self._publish_event(resolved_door_id, "unlock_dispatched", **event_fields)
+
+            if can_dynamic:
                 self._schedule_unlock_auto_close(door_id=resolved_door_id, door_ip=send_ip, session_id=active_session_id)
-            elif unlock_sent and idle_media_open:
+            elif idle_media_open:
                 self._schedule_unlock_auto_close(door_id=resolved_door_id, door_ip=door_ip)
             return
 

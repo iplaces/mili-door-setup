@@ -1,0 +1,104 @@
+blueprint:
+  name: "米粒门禁：米家虚拟事件控制门禁"
+  description: >-
+    接收小米中枢网关虚拟事件，并将固定白名单事件转换为门禁 MQTT 命令。
+    开锁和通话控制默认关闭，需要在创建自动化时明确启用。
+  domain: automation
+  source_url: >-
+    https://github.com/iplaces/mili-door-setup/blob/main/home-assistant/blueprints/automation/mili_door/xiaomi_virtual_event_to_mqtt.yaml
+  input:
+    virtual_event_receiver:
+      name: "虚拟事件发生实体"
+      description: "选择小米中枢网关的“虚拟事件发生”事件实体。"
+      selector:
+        entity:
+          domain: event
+    mqtt_topic_prefix:
+      name: "MQTT 主题前缀"
+      default: "mili/door"
+      selector:
+        text:
+    allow_unlock:
+      name: "允许虚拟事件开锁"
+      description: "启用后，三个开锁事件会立即发布 MQTT 命令，不再经过二次确认。"
+      default: false
+      selector:
+        boolean:
+    allow_call_control:
+      name: "允许接听和挂断"
+      default: false
+      selector:
+        boolean:
+
+trigger:
+  - platform: state
+    entity_id: !input virtual_event_receiver
+
+variables:
+  mqtt_topic_prefix: !input mqtt_topic_prefix
+  allow_unlock: !input allow_unlock
+  allow_call_control: !input allow_call_control
+  event_name: >-
+    {% set attrs = trigger.to_state.attributes if trigger.to_state else {} %}
+    {{ attrs.get('Event Name')
+       or attrs.get('事件名称')
+       or attrs.get('事件名稱')
+       or attrs.get('event_name')
+       or '' }}
+
+condition:
+  - condition: template
+    value_template: >-
+      {{ event_name in [
+        'mili_unit_unlock',
+        'mili_b1_unlock',
+        'mili_b2_unlock',
+        'mili_answer',
+        'mili_hangup'
+      ] }}
+
+action:
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ allow_unlock and event_name == 'mili_unit_unlock' }}"
+        sequence:
+          - service: mqtt.publish
+            data:
+              topic: "{{ mqtt_topic_prefix }}/1"
+              payload: "unlock"
+      - conditions:
+          - condition: template
+            value_template: "{{ allow_unlock and event_name == 'mili_b1_unlock' }}"
+        sequence:
+          - service: mqtt.publish
+            data:
+              topic: "{{ mqtt_topic_prefix }}/2"
+              payload: "unlock"
+      - conditions:
+          - condition: template
+            value_template: "{{ allow_unlock and event_name == 'mili_b2_unlock' }}"
+        sequence:
+          - service: mqtt.publish
+            data:
+              topic: "{{ mqtt_topic_prefix }}/3"
+              payload: "unlock"
+      - conditions:
+          - condition: template
+            value_template: "{{ allow_call_control and event_name == 'mili_answer' }}"
+        sequence:
+          - service: mqtt.publish
+            data:
+              topic: "{{ mqtt_topic_prefix }}/current"
+              payload: "answer"
+      - conditions:
+          - condition: template
+            value_template: "{{ allow_call_control and event_name == 'mili_hangup' }}"
+        sequence:
+          - service: mqtt.publish
+            data:
+              topic: "{{ mqtt_topic_prefix }}/current"
+              payload: "hangup"
+
+mode: queued
+max: 10

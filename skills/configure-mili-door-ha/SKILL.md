@@ -14,6 +14,7 @@ Use the public repository and read its current documentation before acting:
 - Repository: `https://github.com/iplaces/mili-door-setup`
 - Installation: `README.md`
 - Home Assistant: `docs/HA_MQTT.md`
+- Xiaomi central hub virtual events: `docs/HA_XIAOMI_VIRTUAL_EVENTS.md`
 
 Prefer the latest published release. For `v0.4.0`, the release asset is `mili-door-setup-0.4.0.zip` and its SHA-256 is `1185a34e02a92bf946b39fe7a33eade30145fe081b44a9f9a9cc5885fe1f0f65`. For any newer release, obtain the digest from that release and do not reuse this value.
 
@@ -22,6 +23,7 @@ Prefer the latest published release. For `v0.4.0`, the release asset is `mili-do
 - Proceed only for a door system the user is authorized to configure.
 - Limit discovery and traffic to the selected door-network interface and its configured private subnet. Do not probe management networks or unrelated buildings and units.
 - Preserve the management interface, default route, DNS, SSH access, and existing services. Never assign the indoor-terminal address to the management interface.
+- Require an explicit door-interface selection. Refuse the default-route interface and the interface carrying the current SSH connection.
 - Require the original indoor terminal to be disconnected before reusing its IPv4 address.
 - Never classify a station as unit door, B1, or B2 from IP adjacency, MAC similarity, or video availability alone. Accept only a real incoming call initiated by the user at that physical entrance.
 - Do not print, store in notes, or commit MQTT passwords, Home Assistant tokens, SSH keys, resident identifiers, or private network details.
@@ -115,6 +117,8 @@ The default topic mapping is:
 
 Use the configured prefix instead of `mili/door` when the user changed it.
 
+For unlock commands, `unlock_dispatched` means only that the gateway sent the UDP frame. `unlock_failed` means the gateway could not build or send it. Neither event proves that the physical lock opened.
+
 ## 6. Acceptance Test
 
 Verify each item and report evidence:
@@ -123,10 +127,23 @@ Verify each item and report evidence:
 2. The management interface, default route, SSH access, and unrelated running services remain available.
 3. Gateway logs show MQTT connected without exposing credentials.
 4. A fresh physical call from each of 单元门, B1, and B2 produces `incoming_call` on the expected numbered event topic and the Home Assistant notification names the correct entrance.
-5. After separate explicit confirmation from the user for each entrance, its Home Assistant unlock button operates only that entrance.
+5. After separate explicit confirmation from the user for each entrance, its Home Assistant unlock button produces `unlock_dispatched` only on that entrance's event topic, and the user observes the physical lock opening at that entrance.
 6. During a call or after a `video` command, `rtsp://<gateway-management-ip>:8554/video` is viewable in Home Assistant. Validate audio at port `8555` only when required.
 7. Home Assistant entities remain available after its configuration reload or restart.
 8. When operationally acceptable, restart only the Mili Door services and verify recovery. Do not reboot a shared host without permission.
+
+## 7. Optional Xiaomi Central Hub Integration
+
+Use this only when the user's Xiaomi central hub exposes both the `Generate Virtual Event` notify entity and the `Virtual Event Occurred` event entity through the official Xiaomi Home integration.
+
+1. Install both blueprints from `home-assistant/blueprints/automation/mili_door/`.
+2. Create the MQTT-to-Xiaomi automation and select the gateway's virtual-event notify entity.
+3. Test `mili_unit_call` with `notify.send_message`, then verify one real call from each entrance produces the matching virtual event.
+4. Create the Xiaomi-to-MQTT automation only when reverse control is required.
+5. Keep unlock disabled until the user is physically present at the selected entrance and explicitly approves that test. During the test, distinguish the Xiaomi event timestamp, Home Assistant automation trace, `unlock_dispatched`, and the observed physical result.
+6. Accept only the fixed event-name allowlist documented in `docs/HA_XIAOMI_VIRTUAL_EVENTS.md`; never forward arbitrary event names or payloads to MQTT.
+
+Do not report the bridge as fully local unless it has been tested while WAN access is unavailable. Virtual events do not provide Mi Home lock, doorbell, camera, video, or audio entities.
 
 For failures, inspect:
 

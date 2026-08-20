@@ -1,9 +1,14 @@
 import json
+import socket
+import struct
 import tempfile
+import threading
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from setup.app import SetupApplication, classify_mac, derive_scan_network
+from setup.app import DiscoveryEngine, SetupApplication, classify_mac, derive_scan_network
 from protocol import build_management_heartbeat
 
 
@@ -33,10 +38,40 @@ class SetupDiscoveryTests(unittest.TestCase):
         network = derive_scan_network("10.31.8.44", 24)
         self.assertEqual(str(network), "10.31.8.0/24")
 
-    def test_mac_profiles_exclude_indoor_and_gate_devices(self) -> None:
+    def test_mac_profiles_are_advisory_only(self) -> None:
         self.assertEqual(classify_mac("00:55:55:06:00:01"), "unit_door")
         self.assertEqual(classify_mac("00:55:55:05:00:02"), "indoor")
-        self.assertEqual(classify_mac("00:55:55:0e:00:03"), "community_gate")
+        self.assertEqual(classify_mac("02:00:00:00:00:03"), "other")
+
+    def test_real_incoming_call_is_not_blocked_by_mac_profile(self) -> None:
+        engine = DiscoveryEngine.__new__(DiscoveryEngine)
+        engine.interface_info = {
+            "address": "10.42.0.10",
+            "mac": "02:00:00:00:00:10",
+        }
+        engine.devices = {}
+        engine.associated_ips = {}
+        engine.observed_targets = set()
+        engine.lock = threading.RLock()
+
+        source_mac = bytes.fromhex("020000000003")
+        ethernet = bytes.fromhex("020000000010") + source_mac + struct.pack("!H", 0x0800)
+        ip_header = bytearray(20)
+        ip_header[0] = 0x45
+        ip_header[9] = socket.IPPROTO_UDP
+        ip_header[12:16] = socket.inet_aton("10.42.0.3")
+        ip_header[16:20] = socket.inet_aton("10.42.0.10")
+        payload = b"call"
+        udp = struct.pack("!HHHH", 14301, 14301, 8 + len(payload), 0) + payload
+        frame = ethernet + bytes(ip_header) + udp
+        invite = SimpleNamespace(door_id_type=b"abcde", user_id_type=b"fghij")
+
+        with patch("setup.app.parse_ctrl_packet", return_value=object()), patch(
+            "setup.app.parse_call_invite", return_value=invite
+        ):
+            engine._parse_frame(frame)
+
+        self.assertIn("10.42.0.3", engine.associated_ips)
 
     def test_management_heartbeat_requires_user_specific_tail(self) -> None:
         with self.assertRaisesRegex(ValueError, "payload tail"):

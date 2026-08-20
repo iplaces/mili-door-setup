@@ -11,6 +11,7 @@
 | `setup/admin_helper.py` | 系统网络和服务配置助手 |
 | `setup/web/index.html` | 一条龙初始化网页 |
 | `gateway.py` 等 | MQTT、门禁 UDP、RTP/RTSP 网关 |
+| `home-assistant/blueprints/` | MQTT 与小米中枢虚拟事件 Blueprint |
 
 ## 系统准备
 
@@ -22,24 +23,18 @@
 
 ## 安装
 
-默认使用 `eth0` 作为门禁接口，并自动创建不可登录的 `mili-door` 系统用户：
-
-```bash
-sudo ./setup/install.sh
-```
-
-如果门禁接口不是 `eth0`，安装时明确指定，例如：
+先执行 `ip -br link`，确认连接门禁网络的独立有线接口。安装时必须明确指定该接口，例如 `end0`：
 
 ```bash
 sudo ./setup/install.sh --door-interface end0
 ```
 
-可以通过 `ip -br link` 查看接口名。需要复用已有系统用户时，可额外传入 `--user <用户名>`。
+安装器会拒绝默认路由所在接口和当前 SSH 连接使用的接口。需要复用已有系统用户时，可额外传入 `--user <用户名>`。
 
 只查看安装计划：
 
 ```bash
-./setup/install.sh --dry-run --skip-deps --door-interface eth0
+./setup/install.sh --dry-run --skip-deps --door-interface end0
 ```
 
 安装完成会输出初始化地址：
@@ -61,6 +56,10 @@ Open: http://DEVICE_IP:8090/
 ## Home Assistant
 
 Home Assistant 的 MQTT Broker、实体、来电通知和视频接入配置见 [Home Assistant MQTT 接入](docs/HA_MQTT.md)。
+
+使用小米中枢网关时，可以通过虚拟事件连接米家自动化，配置方法见 [小米中枢网关虚拟事件接入](docs/HA_XIAOMI_VIRTUAL_EVENTS.md)。
+
+开锁控制会通过事件区分“网关已发送开锁帧”和“发送失败”。门禁协议不提供物理锁状态确认，最终开门结果需要在对应入口现场验收。
 
 ## AI 辅助配置
 

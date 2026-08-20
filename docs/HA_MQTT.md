@@ -53,8 +53,12 @@ mili/door/#
 | `incoming_call` | 收到来电 |
 | `answered` | 已接听 |
 | `ended` | 通话结束 |
-| `auto_unlock` | 本地按钮自动开锁 |
+| `auto_unlock` | 本地按钮已发送开锁帧 |
+| `unlock_dispatched` | 网关已发送 MQTT 请求对应的 UDP 开锁帧 |
+| `unlock_failed` | 网关无法构造或发送 UDP 开锁帧 |
 | `incoming_call_ignored` | 另一通来电占用中 |
+
+`unlock_dispatched` 只确认 UDP 数据已经从网关发出，不代表物理门锁已经动作。门禁协议没有提供可供本程序使用的可靠开锁回执。
 
 媒体状态发布到 `mili/door/media/state`，状态包括 `off`、`call`、`video` 和 `audio`。
 
@@ -107,7 +111,7 @@ mqtt:
       json_attributes_topic: "mili/door/media/state"
 ```
 
-检查配置并重启 Home Assistant。按钮实体出现后，可加入仪表盘。开锁按钮会立即发送门禁命令，应放在需要确认操作的位置。
+检查配置并重启 Home Assistant。按钮实体出现后，可加入仪表盘。开锁按钮会立即发送门禁命令，应放在需要确认操作的位置。按钮动作完成只表示命令已提交给 MQTT，不能据此显示“门已打开”。
 
 Home Assistant 官方说明：[MQTT Button](https://www.home-assistant.io/integrations/button.mqtt/)、[MQTT Sensor](https://www.home-assistant.io/integrations/sensor.mqtt/)
 
@@ -145,7 +149,7 @@ automation:
 
 | 消息 | 功能 |
 |---|---|
-| `unlock` | 开锁 |
+| `unlock` | 请求网关发送开锁帧 |
 | `video` | 打开视频 |
 | `audio` | 打开音视频和音频上行 |
 | `exit` | 关闭空闲音视频 |
@@ -161,6 +165,14 @@ actions:
       topic: "mili/door/1"
       payload: "video"
 ```
+
+发送 `unlock` 后，在对应的 `mili/door/<编号>/event` 主题检查结果：
+
+- 收到 `unlock_dispatched`：网关已经把 UDP 开锁帧发给门口机。
+- 收到 `unlock_failed`：检查设备标识配置和网关日志中的失败原因。
+- 没有收到结果事件：检查 MQTT Broker、网关订阅状态和主题前缀。
+
+物理门是否打开必须在对应入口现场验证，不要把 `unlock_dispatched` 命名或展示为“已开门”。
 
 ## 6. 添加视频
 
@@ -188,3 +200,5 @@ journalctl -u mili-door-gateway.service -f
 ```
 
 日志出现 `[MQTT] connected` 表示 Broker 连接成功。连接失败时依次检查 Broker 地址、端口、账号、密码和局域网防火墙。
+
+排查开锁链路时按顺序确认：Home Assistant 自动化触发、MQTT 发布动作完成、网关返回 `unlock_dispatched`、现场门锁动作。前一项成功不能代替后一项。

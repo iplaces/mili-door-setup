@@ -30,7 +30,6 @@ CONTROL_PORT = 14301
 VIDEO_PORT = 31410
 UNIT_DOOR_PREFIXES = ("00:55:55:06:",)
 INDOOR_PREFIXES = ("00:55:55:05:",)
-COMMUNITY_GATE_PREFIXES = ("00:55:55:0c:", "00:55:55:0e:")
 
 
 def _now_ms() -> int:
@@ -51,8 +50,6 @@ def classify_mac(mac: str) -> str:
         return "unit_door"
     if normalized.startswith(INDOOR_PREFIXES):
         return "indoor"
-    if normalized.startswith(COMMUNITY_GATE_PREFIXES):
-        return "community_gate"
     return "other"
 
 
@@ -122,7 +119,6 @@ class DeviceRecord:
             "type_label": {
                 "unit_door": "单元门口机候选",
                 "indoor": "室内机",
-                "community_gate": "非单元门设备",
                 "other": "其他设备",
             }[device_type],
             "first_seen_ms": self.first_seen_ms,
@@ -268,7 +264,7 @@ class DiscoveryEngine:
         if invite is not None:
             record.indoor_id_type = invite.door_id_type.hex()
             record.door_id_type = invite.user_id_type.hex()
-            if dst_ip == self.interface_info["address"] and classify_mac(record.mac) == "unit_door":
+            if dst_ip == self.interface_info["address"]:
                 with self.lock:
                     self.associated_ips[src_ip] = {
                         "ip": src_ip,
@@ -375,8 +371,7 @@ class DiscoveryEngine:
         visible = [
             item
             for item in devices
-            if item["type"] != "community_gate"
-            and (active_network is None or ipaddress.ip_address(item["ip"]) in active_network)
+            if active_network is None or ipaddress.ip_address(item["ip"]) in active_network
         ]
         records_by_ip = {item["ip"]: item for item in visible}
         associated = []
